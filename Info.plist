@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>io.github.kevinriahi.echo</string>
+    <key>CFBundleName</key><string>Echo</string>
+    <key>CFBundleDisplayName</key><string>Echo</string>
+    <key>CFBundleExecutable</key><string>Echo</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>Echo records your side of the call so it can be transcribed on this Mac.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Echo shows your next meeting and names each recording after the calendar event. It only reads your calendar.</string>
+</dict>
+</plist>
