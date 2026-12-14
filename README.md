@@ -5,6 +5,7 @@ A free, private meeting recorder for the Mac menu bar. Echo records both sides o
 Nothing leaves your Mac. There are no accounts, servers or subscriptions.
 
 - **Next meeting in the menu bar.** Echo shows the next meeting from your calendar with a countdown, for example `Mike Smith  in 53m`.
+- **Today and tomorrow at a glance.** Click the icon to see every meeting with its time. Click one to join its Zoom, Meet or Teams call.
 - **Both sides, kept apart.** Your mic and the other person's audio are recorded as separate tracks, so the transcript knows who said what.
 - **Named from your calendar.** When you stop, Echo suggests a name from the meeting that was on at the time.
 - **Health checks.** The badge turns orange if your mic or the other side goes silent, so you don't find out afterwards.

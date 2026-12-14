@@ -67,6 +67,13 @@ enum Format {
     }
     private static let long = formatter("EEE d MMM yyyy, h.mma")
     private static let file = formatter("yyyy-MM-dd EEE HH.mm")
+    private static let hour = formatter("ha")
+    private static let hourMinute = formatter("h.mma")
+
+    /// "2pm", "3.30pm"
+    static func time(_ d: Date) -> String {
+        (Calendar.current.component(.minute, from: d) == 0 ? hour : hourMinute).string(from: d)
+    }
 
     /// "Fri 11 Dec 2026, 3.30pm"
     static func longDate(_ d: Date) -> String { long.string(from: d) }

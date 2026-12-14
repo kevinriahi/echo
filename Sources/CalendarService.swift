@@ -1,4 +1,5 @@
 import EventKit
+import Foundation
 
 /// Read-only access to the calendars set up on this Mac (System Settings > Internet Accounts).
 /// Used to show the next meeting and to suggest a name for each recording.
@@ -34,15 +35,43 @@ final class CalendarService {
             .min { abs($0.startDate.timeIntervalSince(date)) < abs($1.startDate.timeIntervalSince(date)) }
     }
 
-    /// Timed events that are not cancelled, declined or placeholder holds.
+    /// Today's and tomorrow's meetings, for the menu.
+    func agenda(now: Date = Date()) -> [(day: String, events: [EKEvent])] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        return [("Today", 0), ("Tomorrow", 1)].map { label, offset in
+            let start = cal.date(byAdding: .day, value: offset, to: today)!
+            let end = cal.date(byAdding: .day, value: 1, to: start)!
+            return (label, meetings(from: start, to: end).filter { $0.startDate >= start })
+        }
+    }
+
+    /// Timed events that are not cancelled, declined or placeholder holds, in time order.
+    /// The same meeting on two calendars (same title and start) appears once.
     private func meetings(from start: Date, to end: Date) -> [EKEvent] {
         guard hasAccess else { return [] }
+        var seen = Set<String>()
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        return store.events(matching: predicate).filter { event in
-            let title = event.title ?? ""
-            let me = event.attendees?.first(where: \.isCurrentUser)
-            return !event.isAllDay && event.status != .canceled && me?.participantStatus != .declined
-                && !title.isEmpty && !title.hasPrefix("Hold:")
+        return store.events(matching: predicate)
+            .filter { event in
+                let title = event.title ?? ""
+                let me = event.attendees?.first(where: \.isCurrentUser)
+                return !event.isAllDay && event.status != .canceled && me?.participantStatus != .declined
+                    && !title.isEmpty && !title.hasPrefix("Hold:")
+            }
+            .sorted { $0.startDate < $1.startDate }
+            .filter { seen.insert("\($0.title ?? "")|\($0.startDate.timeIntervalSince1970)").inserted }
+    }
+
+    /// The video call link (Zoom, Meet, Teams, Webex, Whereby) in the event, if any.
+    /// Only https links to these services count, so a stray link in an invite is never opened.
+    static func joinLink(_ event: EKEvent) -> URL? {
+        let services = ["zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "whereby.com"]
+        let text = [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }.joined(separator: " ")
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        return detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).lazy.compactMap(\.url).first { url in
+            guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
+            return services.contains { host == $0 || host.hasSuffix("." + $0) }
         }
     }
 

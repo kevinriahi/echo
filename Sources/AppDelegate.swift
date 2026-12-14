@@ -1,9 +1,10 @@
 import AppKit
+import EventKit
 import ServiceManagement
 
 /// The menu bar item and the record > transcribe > save flow.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private enum State { case idle, starting, recording(CallRecorder, Recording), saving }
     private struct Recording { let me: URL; let them: URL }
 
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.menu = buildMenu()
+        statusItem.menu?.delegate = self // fills in the meetings each time the menu opens
         if let problem = Transcriber.setupProblem { setStatus(problem) }
         render()
 
@@ -187,6 +189,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: bold ? .bold : .regular),
             .foregroundColor: badge ?? .labelColor,
         ])
+    }
+
+    // MARK: Agenda
+
+    private static let agendaTag = 900
+
+    /// Today's and tomorrow's meetings at the top of the menu, rebuilt each time it opens.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.items.filter { $0.tag == Self.agendaTag }.forEach(menu.removeItem)
+        let now = Date()
+        var items: [NSMenuItem] = []
+        for (day, events) in calendar.agenda(now: now) {
+            items.append(.sectionHeader(title: day))
+            if events.isEmpty {
+                let none = NSMenuItem(title: "No meetings", action: nil, keyEquivalent: "")
+                none.isEnabled = false
+                items.append(none)
+            }
+            items += events.map { agendaItem($0, now: now) }
+        }
+        items.append(.separator())
+        for (index, item) in items.enumerated() {
+            item.tag = Self.agendaTag
+            menu.insertItem(item, at: index)
+        }
+    }
+
+    /// "2pm     Mike Smith  now  Join": past meetings greyed, the current one marked, a Join hint when there is a video link.
+    private func agendaItem(_ event: EKEvent, now: Date) -> NSMenuItem {
+        let link = CalendarService.joinLink(event)
+        let isOver = event.endDate <= now
+        let isOn = !isOver && event.startDate <= now
+        let item = NSMenuItem(title: "", action: #selector(openMeeting(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = link
+        item.toolTip = link.map { "Join on \($0.host ?? "video call")" } ?? event.location
+
+        let line = NSMutableAttributedString(string: Format.time(event.startDate).padding(toLength: 8, withPad: " ", startingAt: 0), attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor])
+        line.append(NSAttributedString(string: CalendarService.displayTitle(event), attributes: [
+            .font: NSFont.menuFont(ofSize: 13), .foregroundColor: isOver ? NSColor.tertiaryLabelColor : NSColor.labelColor]))
+        if isOn {
+            line.append(NSAttributedString(string: "  now", attributes: [.font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: NSColor.systemRed]))
+        }
+        if link != nil && !isOver {
+            line.append(NSAttributedString(string: "  Join", attributes: [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.controlAccentColor]))
+        }
+        item.attributedTitle = line
+        return item
+    }
+
+    /// Opens the meeting's video link, or the Calendar app if it has none.
+    @objc private func openMeeting(_ sender: NSMenuItem) {
+        if let url = sender.representedObject as? URL {
+            NSWorkspace.shared.open(url)
+        } else if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iCal") {
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+        }
     }
 
     private func setStatus(_ text: String) {
